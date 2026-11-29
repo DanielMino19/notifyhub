@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: notifyhub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: notifyhub
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d notifyhub"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # One-shot job: applies ./migrations then exits.
+  migrate:
+    image: migrate/migrate:v4.17.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/migrations:ro
+    command: ["-path", "/migrations", "-database", "postgres://postgres:postgres@postgres:5432/notifyhub?sslmode=disable", "up"]
+
+  api:
+    build: .
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    env_file: .env
+    environment:
+      # Inside the compose network the DB is reachable as "postgres:5432".
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/notifyhub?sslmode=disable
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:

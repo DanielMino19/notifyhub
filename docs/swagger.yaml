@@ -1,0 +1,1085 @@
+basePath: /
+definitions:
+  channel.Channel:
+    properties:
+      active:
+        type: boolean
+      created_at:
+        type: string
+      id:
+        type: string
+      tenant_id:
+        type: string
+      type:
+        type: string
+    type: object
+  channel.ChannelCredential:
+    properties:
+      channel_id:
+        type: string
+      id:
+        type: string
+      key:
+        type: string
+      value:
+        description: omitted in list responses for security
+        type: string
+    type: object
+  channel.CreateChannelRequest:
+    properties:
+      type:
+        example: email
+        type: string
+    type: object
+  channel.CreateCredentialRequest:
+    properties:
+      key:
+        example: smtp_password
+        type: string
+      value:
+        example: s3cr3t
+        type: string
+    type: object
+  channel.PaginatedChannels:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/channel.Channel'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  contact.Contact:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      tenant_id:
+        type: string
+    type: object
+  contact.ContactChannel:
+    properties:
+      confirmed:
+        type: boolean
+      contact_id:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      type:
+        type: string
+      value:
+        type: string
+    type: object
+  contact.CreateContactChannelRequest:
+    properties:
+      type:
+        example: email
+        type: string
+      value:
+        example: john@example.com
+        type: string
+    type: object
+  contact.CreateContactRequest:
+    properties:
+      name:
+        example: John Doe
+        type: string
+    type: object
+  contact.PaginatedContacts:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/contact.Contact'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  message.CreateMessageRequest:
+    properties:
+      content:
+        example: Your appointment is tomorrow at 10am.
+        type: string
+    type: object
+  message.CreateTargetRequest:
+    properties:
+      channel_id:
+        example: uuid
+        type: string
+      contact_id:
+        example: uuid
+        type: string
+    type: object
+  message.DeliveryAttempt:
+    properties:
+      attempt:
+        type: integer
+      created_at:
+        type: string
+      id:
+        type: string
+      message_target_id:
+        type: string
+      response:
+        type: string
+      status:
+        type: string
+    type: object
+  message.Message:
+    properties:
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      status:
+        type: string
+      tenant_id:
+        type: string
+    type: object
+  message.MessageTarget:
+    properties:
+      channel_id:
+        type: string
+      contact_id:
+        type: string
+      id:
+        type: string
+      message_id:
+        type: string
+      status:
+        type: string
+    type: object
+  message.PaginatedMessages:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/message.Message'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  message.SendResult:
+    properties:
+      response:
+        type: string
+      status:
+        type: string
+      target_id:
+        type: string
+    type: object
+  tenant.CreateTenantRequest:
+    properties:
+      name:
+        example: Palestra Gym
+        type: string
+    type: object
+  tenant.Tenant:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+    type: object
+host: localhost:3000
+info:
+  contact: {}
+  description: Multi-tenant notification and message delivery API
+  title: NotifyHub API
+  version: "1.0"
+paths:
+  /api/tenants:
+    get:
+      description: Get all tenants
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/tenant.Tenant'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List tenants
+      tags:
+      - tenants
+    post:
+      consumes:
+      - application/json
+      description: Create a new tenant
+      parameters:
+      - description: Tenant name
+        in: body
+        name: tenant
+        required: true
+        schema:
+          $ref: '#/definitions/tenant.CreateTenantRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/tenant.Tenant'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create tenant
+      tags:
+      - tenants
+  /api/tenants/{id}:
+    delete:
+      description: Delete a tenant by UUID
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete tenant
+      tags:
+      - tenants
+    get:
+      description: Get a single tenant by UUID
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/tenant.Tenant'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get tenant by ID
+      tags:
+      - tenants
+  /api/tenants/{tenant_id}/channels:
+    get:
+      description: Get all channels for a tenant with pagination
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Max number of results (default 20)
+        in: query
+        name: limit
+        type: integer
+      - description: Offset for pagination (default 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/channel.PaginatedChannels'
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List channels
+      tags:
+      - channels
+    post:
+      consumes:
+      - application/json
+      description: Create a new sending channel for a tenant
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Channel data
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/channel.CreateChannelRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/channel.Channel'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create channel
+      tags:
+      - channels
+  /api/tenants/{tenant_id}/channels/{id}:
+    delete:
+      description: Delete a channel by UUID
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Channel UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete channel
+      tags:
+      - channels
+    get:
+      description: Get a single channel by UUID
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Channel UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/channel.Channel'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get channel by ID
+      tags:
+      - channels
+  /api/tenants/{tenant_id}/channels/{id}/credentials:
+    get:
+      description: List credentials for a channel (values are redacted)
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Channel UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/channel.ChannelCredential'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List credentials
+      tags:
+      - channels
+    post:
+      consumes:
+      - application/json
+      description: Add an encrypted credential (key/value) to a channel
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Channel UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Credential data
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/channel.CreateCredentialRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/channel.ChannelCredential'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Add credential
+      tags:
+      - channels
+  /api/tenants/{tenant_id}/channels/{id}/credentials/{cred_id}:
+    delete:
+      description: Remove a credential from a channel
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Channel UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Credential UUID
+        in: path
+        name: cred_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete credential
+      tags:
+      - channels
+  /api/tenants/{tenant_id}/contacts:
+    get:
+      description: Get all contacts for a tenant with pagination
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Max number of results (default 20)
+        in: query
+        name: limit
+        type: integer
+      - description: Offset for pagination (default 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/contact.PaginatedContacts'
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List contacts
+      tags:
+      - contacts
+    post:
+      consumes:
+      - application/json
+      description: Create a new contact for a tenant
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Contact data
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/contact.CreateContactRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/contact.Contact'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create contact
+      tags:
+      - contacts
+  /api/tenants/{tenant_id}/contacts/{id}:
+    delete:
+      description: Delete a contact by UUID
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Contact UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete contact
+      tags:
+      - contacts
+    get:
+      description: Get a single contact by UUID
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Contact UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/contact.Contact'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get contact by ID
+      tags:
+      - contacts
+  /api/tenants/{tenant_id}/contacts/{id}/channels:
+    get:
+      description: Get all channels for a contact
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Contact UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/contact.ContactChannel'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List contact channels
+      tags:
+      - contacts
+    post:
+      consumes:
+      - application/json
+      description: Add a communication channel (email, sms, whatsapp) to a contact
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Contact UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Channel data
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/contact.CreateContactChannelRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/contact.ContactChannel'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Add contact channel
+      tags:
+      - contacts
+  /api/tenants/{tenant_id}/contacts/{id}/channels/{channel_id}:
+    delete:
+      description: Remove a channel from a contact
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Contact UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: ContactChannel UUID
+        in: path
+        name: channel_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete contact channel
+      tags:
+      - contacts
+  /api/tenants/{tenant_id}/messages:
+    get:
+      description: Get all messages for a tenant with pagination
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Max number of results (default 20)
+        in: query
+        name: limit
+        type: integer
+      - description: Offset for pagination (default 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/message.PaginatedMessages'
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List messages
+      tags:
+      - messages
+    post:
+      consumes:
+      - application/json
+      description: Create a new message for a tenant
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Message data
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/message.CreateMessageRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/message.Message'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create message
+      tags:
+      - messages
+  /api/tenants/{tenant_id}/messages/{id}:
+    delete:
+      description: Delete a message by UUID
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Message UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete message
+      tags:
+      - messages
+    get:
+      description: Get a single message by UUID
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Message UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/message.Message'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get message by ID
+      tags:
+      - messages
+  /api/tenants/{tenant_id}/messages/{id}/send:
+    post:
+      description: Dispatch a message to all its targets. Applies idempotency and
+        exponential backoff rules.
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Message UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/message.SendResult'
+            type: array
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Send message
+      tags:
+      - messages
+  /api/tenants/{tenant_id}/messages/{id}/targets:
+    get:
+      description: Get all targets for a message
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Message UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/message.MessageTarget'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List message targets
+      tags:
+      - messages
+    post:
+      consumes:
+      - application/json
+      description: Add a contact+channel target to a message
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Message UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Target data
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/message.CreateTargetRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/message.MessageTarget'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Add message target
+      tags:
+      - messages
+  /api/tenants/{tenant_id}/messages/{id}/targets/{target_id}:
+    get:
+      description: Get a single message target by UUID
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Message UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Target UUID
+        in: path
+        name: target_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/message.MessageTarget'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get target by ID
+      tags:
+      - messages
+  /api/tenants/{tenant_id}/messages/{id}/targets/{target_id}/attempts:
+    get:
+      description: Get all delivery attempts for a message target
+      parameters:
+      - description: Tenant UUID
+        in: path
+        name: tenant_id
+        required: true
+        type: string
+      - description: Message UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Target UUID
+        in: path
+        name: target_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/message.DeliveryAttempt'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List delivery attempts
+      tags:
+      - messages
+swagger: "2.0"
